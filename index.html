@@ -79,17 +79,24 @@ main{flex:1;min-width:0;padding:30px 34px 50px;max-width:1400px;margin:auto;widt
   </section>
 
   <section class="page" id="voice">
-    <div class="section-head"><h3>Voice direction sheet</h3><small>Prepare character-wise voice notes</small></div>
+    <div class="section-head"><h3>Hindi voice studio</h3><small>Try dialogue with voices on your iPhone</small></div>
     <div class="form">
-      <div class="field"><label>Choose character</label><select id="voiceChar"><option>Chandramukhi</option><option>Devindri</option><option>Devendra Singh</option><option>Dharamveer</option><option>Lekha</option></select></div>
-      <div class="field"><label>Voice description</label><input id="voiceDesc" placeholder="e.g. Young, confident, clear Hindi voice"></div>
-      <div class="field"><label>Dialogue to speak</label><textarea id="voiceLine" placeholder="Write the exact Hindi dialogue here..."></textarea></div>
-      <button class="primary" onclick="saveVoice()">Save voice direction</button>
-      <p class="hint" id="voiceMsg"></p>
-      <div class="notice">This is a planning sheet, not a voice generator yet. Connecting a text-to-speech service will be a separate step.</div>
+      <div class="field"><label>Choose character</label><select id="voiceChar" onchange="loadVoiceProfile()"><option>Chandramukhi</option><option>Devindri</option><option>Devendra Singh</option><option>Dharamveer</option><option>Lekha</option></select></div>
+      <div class="field"><label>Hindi dialogue</label><textarea id="voiceLine" placeholder="Example: Hum Rajkumari Chandramukhi hain. Apni maryada mein rehna seekhiye!"></textarea></div>
+      <div class="field"><label>Device voice</label><select id="deviceVoice"></select><p class="hint">Voice choices depend on the voices installed on your iPhone. Choose a Hindi voice if one is available.</p></div>
+      <div class="grid" style="grid-template-columns:1fr 1fr">
+        <div class="field"><label>Speed: <span id="rateValue">0.9</span></label><input id="voiceRate" type="range" min="0.65" max="1.2" step="0.05" value="0.9" oninput="document.getElementById('rateValue').textContent=this.value"></div>
+        <div class="field"><label>Pitch: <span id="pitchValue">1</span></label><input id="voicePitch" type="range" min="0.7" max="1.3" step="0.05" value="1" oninput="document.getElementById('pitchValue').textContent=this.value"></div>
+      </div>
+      <div style="display:flex;gap:9px;flex-wrap:wrap">
+        <button class="primary" onclick="speakDialogue()">▶ Play voice preview</button>
+        <button class="secondary" onclick="stopDialogue()">■ Stop</button>
+        <button class="secondary" onclick="saveVoiceProfile()">Save character settings</button>
+      </div>
+      <p class="hint" id="voiceMsg" aria-live="polite"></p>
+      <div class="notice"><b style="color:#e7d8ff">What this version does:</b> It uses your iPhone's built-in text-to-speech voices to preview dialogue. It does not create a downloadable MP3 or guarantee a unique voice for each character. For that, we will need to connect an external AI voice service; free usage may be limited.</div>
     </div>
   </section>
-
   <section class="page" id="visuals">
     <div class="section-head"><h3>Visual studio</h3><small>Prompt planning</small></div>
     <div class="form">
@@ -112,14 +119,19 @@ main{flex:1;min-width:0;padding:30px 34px 50px;max-width:1400px;margin:auto;widt
 </div>
 <script>
 const titles={home:"Dashboard",episode:"Create Episode",characters:"My Characters",voice:"Voice Studio",visuals:"Visual Studio",projects:"My Projects"};
-function showPage(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(id).classList.add('active');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));document.getElementById('pageTitle').textContent=titles[id];if(id==='projects')renderProjects();if(id==='characters')renderCharacters();window.scrollTo(0,0)}
+function showPage(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(id).classList.add('active');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));document.getElementById('pageTitle').textContent=titles[id];if(id==='projects')renderProjects();if(id==='characters')renderCharacters();
+loadDeviceVoices();loadVoiceProfile();if(window.speechSynthesis)speechSynthesis.onvoiceschanged=loadDeviceVoices;window.scrollTo(0,0)}
 document.querySelectorAll('.nav button').forEach(b=>{b.addEventListener('click',()=>showPage(b.dataset.page));b.addEventListener('touchend',()=>showPage(b.dataset.page),{passive:true});});
 function getEpisodes(){try{return JSON.parse(localStorage.getItem('kathaEpisodes')||'[]')}catch(e){return []}}
 function saveEpisode(){let title=document.getElementById('epTitle').value.trim(),idea=document.getElementById('epIdea').value.trim(),dialogue=document.getElementById('epDialogue').value.trim(),style=document.getElementById('epStyle').value;if(!title){alert('Please add an episode title first.');return}let all=getEpisodes();all.unshift({title,idea,dialogue,style,date:new Date().toLocaleDateString()});localStorage.setItem('kathaEpisodes',JSON.stringify(all));document.getElementById('saveMsg').style.display='block';document.getElementById('episodeCount').textContent=all.length;document.getElementById('epTitle').value='';document.getElementById('epIdea').value='';document.getElementById('epDialogue').value=''}
 function renderProjects(){let all=getEpisodes();document.getElementById('episodeCount').textContent=all.length;let box=document.getElementById('projectList');if(!all.length){box.className='empty';box.textContent='No episode drafts saved yet. Create your first episode to see it here.';return}box.className='';box.innerHTML=all.map((e,i)=>`<div class="card" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:12px"><b>${escapeHtml(e.title)}</b><span class="tag">${escapeHtml(e.style)}</span></div><p style="color:#aaa0bd;font-size:12px">${escapeHtml(e.date)} · ${escapeHtml(e.idea||'No scene description')}</p>${e.dialogue?`<p style="font-size:12px;white-space:pre-wrap">${escapeHtml(e.dialogue)}</p>`:''}<button class="secondary" onclick="deleteEpisode(${i})">Delete draft</button></div>`).join('')}
 function deleteEpisode(i){let all=getEpisodes();all.splice(i,1);localStorage.setItem('kathaEpisodes',JSON.stringify(all));renderProjects()}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function saveVoice(){let c=document.getElementById('voiceChar').value,d=document.getElementById('voiceDesc').value,l=document.getElementById('voiceLine').value;if(!l.trim()){document.getElementById('voiceMsg').textContent='Add a dialogue line before saving.';return}let all=JSON.parse(localStorage.getItem('kathaVoiceNotes')||'[]');all.unshift({c,d,l});localStorage.setItem('kathaVoiceNotes',JSON.stringify(all));document.getElementById('voiceMsg').textContent='Voice direction saved in this browser.';document.getElementById('voiceLine').value=''}
+function loadDeviceVoices(){const sel=document.getElementById('deviceVoice');if(!sel)return;const voices=window.speechSynthesis? speechSynthesis.getVoices():[];sel.innerHTML='';const hindi=voices.filter(v=>(v.lang||'').toLowerCase().startsWith('hi'));const list=hindi.length?hindi:voices;list.forEach(v=>{const o=document.createElement('option');o.value=v.name;o.textContent=v.name+' ('+v.lang+')';sel.appendChild(o)});if(!list.length){const o=document.createElement('option');o.textContent='No device voices detected';o.value='';sel.appendChild(o)}}
+function loadVoiceProfile(){const c=document.getElementById('voiceChar').value;let all={};try{all=JSON.parse(localStorage.getItem('kathaVoiceProfiles')||'{}')}catch(e){}const v=all[c]||{};document.getElementById('voiceRate').value=v.rate||0.9;document.getElementById('voicePitch').value=v.pitch||1;document.getElementById('rateValue').textContent=document.getElementById('voiceRate').value;document.getElementById('pitchValue').textContent=document.getElementById('voicePitch').value;if(v.voice)document.getElementById('deviceVoice').value=v.voice}
+function speakDialogue(){const text=document.getElementById('voiceLine').value.trim();const msg=document.getElementById('voiceMsg');if(!text){msg.textContent='Pehle dialogue likho.';return}if(!('speechSynthesis' in window)){msg.textContent='Is browser mein voice preview supported nahi hai. Safari mein website kholkar try karo.';return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='hi-IN';u.rate=parseFloat(document.getElementById('voiceRate').value);u.pitch=parseFloat(document.getElementById('voicePitch').value);const chosen=document.getElementById('deviceVoice').value;const voice=speechSynthesis.getVoices().find(v=>v.name===chosen);if(voice){u.voice=voice;u.lang=voice.lang}u.onstart=()=>msg.textContent='Voice preview playing…';u.onend=()=>msg.textContent='Preview finished.';u.onerror=()=>msg.textContent='Voice preview could not play. Try another device voice.';speechSynthesis.speak(u)}
+function stopDialogue(){if(window.speechSynthesis)speechSynthesis.cancel();document.getElementById('voiceMsg').textContent='Preview stopped.'}
+function saveVoiceProfile(){const c=document.getElementById('voiceChar').value;let all={};try{all=JSON.parse(localStorage.getItem('kathaVoiceProfiles')||'{}')}catch(e){}all[c]={rate:document.getElementById('voiceRate').value,pitch:document.getElementById('voicePitch').value,voice:document.getElementById('deviceVoice').value};localStorage.setItem('kathaVoiceProfiles',JSON.stringify(all));document.getElementById('voiceMsg').textContent='Voice settings saved for '+c+' in this browser.'}
 function makePrompt(){let parts=[document.getElementById('visualScene').value, 'Facial expressions and body language: '+document.getElementById('visualEmotion').value,'Camera and animation: '+document.getElementById('visualCamera').value].filter(x=>x.trim());document.getElementById('visualOutput').value=parts.join('\n\n')}
 function copyPrompt(){let t=document.getElementById('visualOutput');if(!t.value){makePrompt()}t.select();try{document.execCommand('copy');document.getElementById('copyMsg').textContent='Prompt copied.'}catch(e){document.getElementById('copyMsg').textContent='Select and copy the prompt manually.'}}
 
