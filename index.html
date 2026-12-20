@@ -112,6 +112,12 @@ main{flex:1;min-width:0;padding:30px 34px 50px;max-width:1400px;margin:auto;widt
     <div class="form">
       <div class="field"><label>Choose character</label><select id="voiceChar" onchange="loadVoiceProfile()"><option>Chandramukhi</option><option>Devindri</option><option>Devendra Singh</option><option>Dharamveer</option><option>Lekha</option></select></div>
       <div class="field"><label>Hindi dialogue</label><textarea id="voiceLine" placeholder="Example: Hum Rajkumari Chandramukhi hain. Apni maryada mein rehna seekhiye!"></textarea></div>
+      <div class="field"><label>Character voice description</label><textarea id="voiceDirection" rows="3" placeholder="Saved voice style for this character will appear here."></textarea><p class="hint">This is a voice direction note, not a cloned voice.</p></div>
+      <div class="field"><label>Multi-character dialogue scene</label><textarea id="multiDialogue" rows="6" placeholder="Chandramukhi: Aapne humein yahan kyun bulaya?&#10;Devindri: Putri, humein tumse kuch kehna hai.&#10;Chandramukhi: Ji Badi Maa."></textarea><p class="hint">Har line is format mein likho: Character name: dialogue</p></div>
+      <div class="profile-actions">
+        <button class="primary" onclick="playMultiDialogue()">▶ Play dialogue scene</button>
+        <button class="secondary" onclick="stopMultiDialogue()">■ Stop scene</button>
+      </div>
       <div class="field"><label>Device voice</label><select id="deviceVoice"></select><p class="hint">Voice choices depend on the voices installed on your iPhone. Choose a Hindi voice if one is available.</p></div>
       <div class="grid" style="grid-template-columns:1fr 1fr">
         <div class="field"><label>Speed: <span id="rateValue">0.9</span></label><input id="voiceRate" type="range" min="0.65" max="1.2" step="0.05" value="0.9" oninput="document.getElementById('rateValue').textContent=this.value"></div>
@@ -123,7 +129,7 @@ main{flex:1;min-width:0;padding:30px 34px 50px;max-width:1400px;margin:auto;widt
         <button class="secondary" onclick="saveVoiceProfile()">Save character settings</button>
       </div>
       <p class="hint" id="voiceMsg" aria-live="polite"></p>
-      <div class="notice"><b style="color:#e7d8ff">What this version does:</b> It uses your iPhone's built-in text-to-speech voices to preview dialogue. It does not create a downloadable MP3 or guarantee a unique voice for each character. For that, we will need to connect an external AI voice service; free usage may be limited.</div>
+      <div class="notice"><b style="color:#e7d8ff">Voice Studio upgrade:</b> You can preview one character at a time or play a dialogue scene line-by-line. It uses voices available in your iPhone/browser and saved speed, pitch and voice choices. It does not clone voices or export MP3/audio files. True AI character voices and downloadable audio require an external voice service.</div>
     </div>
   </section>
   <section class="page" id="scene">
@@ -187,7 +193,7 @@ function renderProjects(){let all=getEpisodes();document.getElementById('episode
 function deleteEpisode(i){let all=getEpisodes();all.splice(i,1);localStorage.setItem('kathaEpisodes',JSON.stringify(all));renderProjects()}
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function loadDeviceVoices(){const sel=document.getElementById('deviceVoice');if(!sel)return;const voices=window.speechSynthesis? speechSynthesis.getVoices():[];sel.innerHTML='';const hindi=voices.filter(v=>(v.lang||'').toLowerCase().startsWith('hi'));const list=hindi.length?hindi:voices;list.forEach(v=>{const o=document.createElement('option');o.value=v.name;o.textContent=v.name+' ('+v.lang+')';sel.appendChild(o)});if(!list.length){const o=document.createElement('option');o.textContent='No device voices detected';o.value='';sel.appendChild(o)}}
-function loadVoiceProfile(){const c=document.getElementById('voiceChar').value;let all={};try{all=JSON.parse(localStorage.getItem('kathaVoiceProfiles')||'{}')}catch(e){}const v=all[c]||{};document.getElementById('voiceRate').value=v.rate||0.9;document.getElementById('voicePitch').value=v.pitch||1;document.getElementById('rateValue').textContent=document.getElementById('voiceRate').value;document.getElementById('pitchValue').textContent=document.getElementById('voicePitch').value;if(v.voice)document.getElementById('deviceVoice').value=v.voice}
+function loadVoiceProfile(){const c=document.getElementById('voiceChar').value;let all={};try{all=JSON.parse(localStorage.getItem('kathaVoiceProfiles')||'{}')}catch(e){}const v=all[c]||{};let profiles={};try{profiles=JSON.parse(localStorage.getItem('kathaCharacterProfiles')||'{}')}catch(e){}const ids={"Chandramukhi":"chandramukhi","Devindri":"devindri","Devendra Singh":"devendrasingh","Dharamveer":"dharamveer","Lekha":"lekha"};const cp=profiles[ids[c]]||{};document.getElementById('voiceDirection').value=cp.voice||'';document.getElementById('voiceRate').value=v.rate||0.9;document.getElementById('voicePitch').value=v.pitch||1;document.getElementById('rateValue').textContent=document.getElementById('voiceRate').value;document.getElementById('pitchValue').textContent=document.getElementById('voicePitch').value;if(v.voice)document.getElementById('deviceVoice').value=v.voice}
 function speakDialogue(){const text=document.getElementById('voiceLine').value.trim();const msg=document.getElementById('voiceMsg');if(!text){msg.textContent='Pehle dialogue likho.';return}if(!('speechSynthesis' in window)){msg.textContent='Is browser mein voice preview supported nahi hai. Safari mein website kholkar try karo.';return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='hi-IN';u.rate=parseFloat(document.getElementById('voiceRate').value);u.pitch=parseFloat(document.getElementById('voicePitch').value);const chosen=document.getElementById('deviceVoice').value;const voice=speechSynthesis.getVoices().find(v=>v.name===chosen);if(voice){u.voice=voice;u.lang=voice.lang}u.onstart=()=>msg.textContent='Voice preview playing…';u.onend=()=>msg.textContent='Preview finished.';u.onerror=()=>msg.textContent='Voice preview could not play. Try another device voice.';speechSynthesis.speak(u)}
 function stopDialogue(){if(window.speechSynthesis)speechSynthesis.cancel();document.getElementById('voiceMsg').textContent='Preview stopped.'}
 function saveVoiceProfile(){const c=document.getElementById('voiceChar').value;let all={};try{all=JSON.parse(localStorage.getItem('kathaVoiceProfiles')||'{}')}catch(e){}all[c]={rate:document.getElementById('voiceRate').value,pitch:document.getElementById('voicePitch').value,voice:document.getElementById('deviceVoice').value};localStorage.setItem('kathaVoiceProfiles',JSON.stringify(all));document.getElementById('voiceMsg').textContent='Voice settings saved for '+c+' in this browser.'}
@@ -341,6 +347,35 @@ function copySavedScene(i){
 }
 function deleteSavedScene(i){const all=getSavedScenes();all.splice(i,1);localStorage.setItem('kathaSavedScenes',JSON.stringify(all));renderSavedScenes()}
 
-</script>
+
+let multiQueue=[], multiIndex=0, multiActive=false;
+function playMultiDialogue(){
+ const raw=document.getElementById('multiDialogue').value.trim();
+ const msg=document.getElementById('voiceMsg');
+ if(!raw){msg.textContent='Pehle character-wise dialogues likho.';return}
+ if(!('speechSynthesis' in window)){msg.textContent='Is browser mein speech preview supported nahi hai.';return}
+ multiQueue=raw.split(/\\n+/).map(line=>{
+   const m=line.match(/^\\s*(Chandramukhi|Devindri|Devendra\\s+Singh|Dharamveer|Lekha)\\s*:\\s*(.+)$/i);
+   return m?{name:m[1].replace(/\\s+/g,' ').toLowerCase()==='devendra singh'?'Devendra Singh':m[1][0].toUpperCase()+m[1].slice(1).toLowerCase(),text:m[2].trim()}:null;
+ }).filter(Boolean);
+ if(!multiQueue.length){msg.textContent='Har dialogue ke aage character ka naam aur colon lagao. Example: Chandramukhi: Namaste.';return}
+ speechSynthesis.cancel();multiIndex=0;multiActive=true;speakNextLine();
+}
+function speakNextLine(){
+ if(!multiActive||multiIndex>=multiQueue.length){multiActive=false;document.getElementById('voiceMsg').textContent='Dialogue scene finished.';return}
+ const item=multiQueue[multiIndex++];
+ let all={};try{all=JSON.parse(localStorage.getItem('kathaVoiceProfiles')||'{}')}catch(e){}
+ const v=all[item.name]||{};
+ const u=new SpeechSynthesisUtterance(item.text);u.lang='hi-IN';u.rate=parseFloat(v.rate||0.9);u.pitch=parseFloat(v.pitch||1);
+ const voices=speechSynthesis.getVoices();
+ const chosen=voices.find(x=>x.name===v.voice);
+ if(chosen){u.voice=chosen;u.lang=chosen.lang}
+ document.getElementById('voiceMsg').textContent=item.name+' ki line playing…';
+ u.onend=()=>{if(multiActive)setTimeout(speakNextLine,250)};
+ u.onerror=()=>{if(multiActive)setTimeout(speakNextLine,250)};
+ speechSynthesis.speak(u);
+}
+function stopMultiDialogue(){multiActive=false;multiQueue=[];if(window.speechSynthesis)speechSynthesis.cancel();document.getElementById('voiceMsg').textContent='Dialogue scene stopped.'}
+\n</script>
 </body>
 </html>
