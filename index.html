@@ -44,6 +44,7 @@ main{flex:1;min-width:0;padding:30px 34px 50px;max-width:1400px;margin:auto;widt
     <button data-page="episode"><span class="ico">＋</span>Create Episode</button>
     <button data-page="characters"><span class="ico">♙</span>My Characters</button>
     <button data-page="voice"><span class="ico">♫</span>Voice Studio</button>
+    <button data-page="scene"><span class="ico">🎬</span>Scene Creator</button>
     <button data-page="visuals"><span class="ico">▧</span>Visual Studio</button>
     <button data-page="projects"><span class="ico">▤</span>My Projects</button>
   </nav>
@@ -125,6 +126,36 @@ main{flex:1;min-width:0;padding:30px 34px 50px;max-width:1400px;margin:auto;widt
       <div class="notice"><b style="color:#e7d8ff">What this version does:</b> It uses your iPhone's built-in text-to-speech voices to preview dialogue. It does not create a downloadable MP3 or guarantee a unique voice for each character. For that, we will need to connect an external AI voice service; free usage may be limited.</div>
     </div>
   </section>
+  <section class="page" id="scene">
+    <div class="section-head"><h3>Scene Creator</h3><small>Build an 8-second scene prompt</small></div>
+    <div class="form">
+      <div class="field"><label>Scene title</label><input id="scTitle" placeholder="e.g. Chandramukhi enters the royal court"></div>
+      <div class="field"><label>Location / background</label><textarea id="scLocation" placeholder="Describe the palace, temple, garden, corridor or other setting..."></textarea></div>
+      <div class="field"><label>Characters in this scene</label>
+        <select id="scCharacters" multiple size="5" style="min-height:112px">
+          <option>Chandramukhi</option><option>Devindri</option><option>Devendra Singh</option><option>Dharamveer</option><option>Lekha</option>
+        </select>
+        <p class="hint">iPhone par multiple characters select karne ke liye selection par tap karke choices mark karo.</p>
+      </div>
+      <div class="field"><label>Action / what happens</label><textarea id="scAction" placeholder="Describe the scene action in simple steps..."></textarea></div>
+      <div class="field"><label>Dialogue (character name ke saath)</label><textarea id="scDialogue" placeholder="Chandramukhi: ...&#10;Devindri: ..."></textarea></div>
+      <div class="field"><label>Facial expressions & expression changes</label><textarea id="scExpressions" placeholder="Describe each character's starting expression and how it changes during the scene..."></textarea></div>
+      <div class="field"><label>Body language</label><textarea id="scBody" placeholder="Posture, gestures, eye contact and movement of each character..."></textarea></div>
+      <div class="field"><label>Camera angle & movement</label><textarea id="scCamera" placeholder="e.g. medium shot, close-up during dialogue, slow camera movement..."></textarea></div>
+      <div class="field"><label>Visual style</label><select id="scStyle"><option>Semi-realistic 3D animated Indian royal storytelling</option><option>2D animated Indian royal storytelling</option><option>Pixel art</option></select></div>
+      <button class="primary" onclick="buildScenePrompt()">Build scene prompt</button>
+      <div class="field"><label>Final AI video prompt</label><textarea id="scOutput" rows="12" placeholder="Your complete scene prompt will appear here..."></textarea></div>
+      <div style="display:flex;gap:9px;flex-wrap:wrap">
+        <button class="secondary" onclick="copyScenePrompt()">Copy prompt</button>
+        <button class="secondary" onclick="saveScene()">Save scene</button>
+      </div>
+      <p class="hint" id="scMessage"></p>
+    </div>
+    <div class="section-head"><h3>Saved scenes</h3></div>
+    <div id="savedSceneList" class="empty">No scenes saved yet.</div>
+    <div class="notice">Scene Creator prepares prompts and saves scene drafts in this browser. It does not generate video itself; an external AI video service is still needed.</div>
+  </section>
+
   <section class="page" id="visuals">
     <div class="section-head"><h3>Visual studio</h3><small>Prompt planning</small></div>
     <div class="form">
@@ -146,8 +177,8 @@ main{flex:1;min-width:0;padding:30px 34px 50px;max-width:1400px;margin:auto;widt
 </main>
 </div>
 <script>
-const titles={home:"Dashboard",episode:"Create Episode",characters:"My Characters",voice:"Voice Studio",visuals:"Visual Studio",projects:"My Projects"};
-function showPage(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(id).classList.add('active');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));document.getElementById('pageTitle').textContent=titles[id];if(id==='projects')renderProjects();if(id==='characters')renderCharacters();
+const titles={home:"Dashboard",episode:"Create Episode",characters:"My Characters",voice:"Voice Studio",scene:"Scene Creator",visuals:"Visual Studio",projects:"My Projects"};
+function showPage(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(id).classList.add('active');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));document.getElementById('pageTitle').textContent=titles[id];if(id==='projects')renderProjects();if(id==='characters')renderCharacters();if(id==='scene')renderSavedScenes();
 loadDeviceVoices();loadVoiceProfile();if(window.speechSynthesis)speechSynthesis.onvoiceschanged=loadDeviceVoices;window.scrollTo(0,0)}
 document.querySelectorAll('.nav button').forEach(b=>{b.addEventListener('click',()=>showPage(b.dataset.page));b.addEventListener('touchend',()=>showPage(b.dataset.page),{passive:true});});
 function getEpisodes(){try{return JSON.parse(localStorage.getItem('kathaEpisodes')||'[]')}catch(e){return []}}
@@ -250,6 +281,66 @@ function removeCharacterImage(id){
 
 document.getElementById('episodeCount').textContent=getEpisodes().length;
 renderCharacters();
+
+function selectedSceneCharacters(){
+ const s=document.getElementById('scCharacters');
+ return Array.from(s.selectedOptions).map(o=>o.value);
+}
+function buildScenePrompt(){
+ const chars=selectedSceneCharacters();
+ const profiles=getCharacterProfiles();
+ const charNotes=chars.map(name=>{
+   const id=name.toLowerCase().replace(/\s+/g,'');
+   const p=profiles[id]||{};
+   const notes=[p.appearance,p.royal,p.warrior].filter(Boolean).join(' ');
+   return name+': '+(notes||'Use the saved character reference photo and maintain the same face and identity.');
+ }).join('\n');
+ const parts=[
+  'Create an '+document.getElementById('scStyle').value+' scene. Duration: approximately 8 seconds.',
+  'Scene title: '+document.getElementById('scTitle').value,
+  'Location and background: '+document.getElementById('scLocation').value,
+  'Characters and visual continuity: '+(charNotes||'Use the selected character reference images and maintain consistent identities.'),
+  'Action: '+document.getElementById('scAction').value,
+  'Dialogue: '+document.getElementById('scDialogue').value,
+  'Facial expressions and changes during the clip: '+document.getElementById('scExpressions').value,
+  'Body language: '+document.getElementById('scBody').value,
+  'Camera angle and movement: '+document.getElementById('scCamera').value,
+  'Keep character faces, hairstyles and costume designs consistent. Ensure natural Hindi lip movement matching the spoken dialogue. Do not add extra characters or change the described outfits.'
+ ].filter(x=>x.trim());
+ document.getElementById('scOutput').value=parts.join('\n\n');
+ document.getElementById('scMessage').textContent='Scene prompt ready. Review it, then copy or save.';
+}
+function copyScenePrompt(){
+ const el=document.getElementById('scOutput');
+ if(!el.value.trim())buildScenePrompt();
+ el.select();
+ try{document.execCommand('copy');document.getElementById('scMessage').textContent='Prompt copied. Paste it into your AI video tool.'}
+ catch(e){document.getElementById('scMessage').textContent='Select the prompt and copy it manually.'}
+}
+function getSavedScenes(){try{return JSON.parse(localStorage.getItem('kathaSavedScenes')||'[]')}catch(e){return []}}
+function saveScene(){
+ if(!document.getElementById('scOutput').value.trim())buildScenePrompt();
+ const title=document.getElementById('scTitle').value.trim()||'Untitled scene';
+ const all=getSavedScenes();
+ all.unshift({title,prompt:document.getElementById('scOutput').value,date:new Date().toLocaleDateString()});
+ try{localStorage.setItem('kathaSavedScenes',JSON.stringify(all));document.getElementById('scMessage').textContent='Scene saved in this browser.';renderSavedScenes()}
+ catch(e){document.getElementById('scMessage').textContent='Browser storage is full. Try shortening the scene prompt.'}
+}
+function renderSavedScenes(){
+ const box=document.getElementById('savedSceneList');if(!box)return;
+ const all=getSavedScenes();
+ if(!all.length){box.className='empty';box.textContent='No scenes saved yet.';return}
+ box.className='';
+ box.innerHTML=all.map((s,i)=>`<div class="card" style="margin-bottom:10px"><b>${escapeHtml(s.title)}</b><p class="hint">${escapeHtml(s.date)}</p><textarea rows="5" readonly>${escapeHtml(s.prompt)}</textarea><button class="secondary" onclick="copySavedScene(${i})">Copy prompt</button> <button class="secondary" onclick="deleteSavedScene(${i})">Delete</button></div>`).join('');
+}
+function copySavedScene(i){
+ const s=getSavedScenes()[i];if(!s)return;
+ const t=document.createElement('textarea');t.value=s.prompt;document.body.appendChild(t);t.select();
+ try{document.execCommand('copy');document.getElementById('scMessage').textContent='Saved prompt copied.'}catch(e){document.getElementById('scMessage').textContent='Select and copy the saved prompt manually.'}
+ t.remove();
+}
+function deleteSavedScene(i){const all=getSavedScenes();all.splice(i,1);localStorage.setItem('kathaSavedScenes',JSON.stringify(all));renderSavedScenes()}
+
 </script>
 </body>
 </html>
