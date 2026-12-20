@@ -110,9 +110,23 @@ main{flex:1;min-width:0;padding:30px 34px 50px;max-width:1400px;margin:auto;widt
   <section class="page" id="voice">
     <div class="section-head"><h3>Hindi voice studio</h3><small>Try dialogue with voices on your iPhone</small></div>
     <div class="form">
-      <div class="field"><label>Choose character</label><select id="voiceChar" onchange="loadVoiceProfile()"><option>Chandramukhi</option><option>Devindri</option><option>Devendra Singh</option><option>Dharamveer</option><option>Lekha</option></select></div>
+      <div class="field"><label>Choose character</label><select id="voiceChar" onchange="loadVoiceProfile();loadSavedVoiceSample()"><option>Chandramukhi</option><option>Devindri</option><option>Devendra Singh</option><option>Dharamveer</option><option>Lekha</option></select></div>
       <div class="field"><label>Hindi dialogue</label><textarea id="voiceLine" placeholder="Example: Hum Rajkumari Chandramukhi hain. Apni maryada mein rehna seekhiye!"></textarea></div>
       <div class="field"><label>Character voice description</label><textarea id="voiceDirection" rows="3" placeholder="Saved voice style for this character will appear here."></textarea><p class="hint">This is a voice direction note, not a cloned voice.</p></div>
+      <div class="card" style="margin:14px 0">
+        <h3 style="margin-top:0">AI voice sample</h3>
+        <p class="hint">Upload a clear voice sample for the selected character. Use only a voice you own or have the speaker's clear permission to use.</p>
+        <div class="field"><label>Choose voice sample (MP3, M4A, WAV)</label><input id="voiceSampleFile" type="file" accept="audio/*" onchange="previewVoiceSample()"></div>
+        <label style="display:flex;gap:9px;align-items:flex-start;font-size:12px;color:#cfc5dc"><input id="voiceConsent" type="checkbox" style="width:auto;margin-top:2px"> I confirm I have the speaker's permission to use this voice sample for this character.</label>
+        <div class="profile-actions" style="margin-top:12px">
+          <button class="primary" onclick="saveVoiceSample()">Save voice sample</button>
+          <button class="secondary" onclick="playUploadedSample()">▶ Play sample</button>
+          <button class="secondary" onclick="deleteVoiceSample()">Delete sample</button>
+        </div>
+        <audio id="uploadedVoicePlayer" controls style="width:100%;margin-top:10px;display:none"></audio>
+        <p class="hint" id="sampleMsg" aria-live="polite"></p>
+        <div class="notice"><b style="color:#e7d8ff">Important:</b> This version stores and previews the sample on this iPhone. It does not yet clone the voice or generate new dialogue in that voice. That requires connecting a voice-generation provider/API; an uploaded sample alone cannot do it.</div>
+      </div>
       <div class="field"><label>Multi-character dialogue scene</label><textarea id="multiDialogue" rows="6" placeholder="Chandramukhi: Aapne humein yahan kyun bulaya?&#10;Devindri: Putri, humein tumse kuch kehna hai.&#10;Chandramukhi: Ji Badi Maa."></textarea><p class="hint">Har line is format mein likho: Character name: dialogue</p></div>
       <div class="profile-actions">
         <button class="primary" onclick="playMultiDialogue()">▶ Play dialogue scene</button>
@@ -185,7 +199,7 @@ main{flex:1;min-width:0;padding:30px 34px 50px;max-width:1400px;margin:auto;widt
 <script>
 const titles={home:"Dashboard",episode:"Create Episode",characters:"My Characters",voice:"Voice Studio",scene:"Scene Creator",visuals:"Visual Studio",projects:"My Projects"};
 function showPage(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(id).classList.add('active');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));document.getElementById('pageTitle').textContent=titles[id];if(id==='projects')renderProjects();if(id==='characters')renderCharacters();if(id==='scene')renderSavedScenes();
-loadDeviceVoices();loadVoiceProfile();if(window.speechSynthesis)speechSynthesis.onvoiceschanged=loadDeviceVoices;window.scrollTo(0,0)}
+loadDeviceVoices();loadVoiceProfile();loadSavedVoiceSample();if(window.speechSynthesis)speechSynthesis.onvoiceschanged=loadDeviceVoices;window.scrollTo(0,0)}
 document.querySelectorAll('.nav button').forEach(b=>{b.addEventListener('click',()=>showPage(b.dataset.page));b.addEventListener('touchend',()=>showPage(b.dataset.page),{passive:true});});
 function getEpisodes(){try{return JSON.parse(localStorage.getItem('kathaEpisodes')||'[]')}catch(e){return []}}
 function saveEpisode(){let title=document.getElementById('epTitle').value.trim(),idea=document.getElementById('epIdea').value.trim(),dialogue=document.getElementById('epDialogue').value.trim(),style=document.getElementById('epStyle').value;if(!title){alert('Please add an episode title first.');return}let all=getEpisodes();all.unshift({title,idea,dialogue,style,date:new Date().toLocaleDateString()});localStorage.setItem('kathaEpisodes',JSON.stringify(all));document.getElementById('saveMsg').style.display='block';document.getElementById('episodeCount').textContent=all.length;document.getElementById('epTitle').value='';document.getElementById('epIdea').value='';document.getElementById('epDialogue').value=''}
@@ -197,6 +211,51 @@ function loadVoiceProfile(){const c=document.getElementById('voiceChar').value;l
 function speakDialogue(){const text=document.getElementById('voiceLine').value.trim();const msg=document.getElementById('voiceMsg');if(!text){msg.textContent='Pehle dialogue likho.';return}if(!('speechSynthesis' in window)){msg.textContent='Is browser mein voice preview supported nahi hai. Safari mein website kholkar try karo.';return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='hi-IN';u.rate=parseFloat(document.getElementById('voiceRate').value);u.pitch=parseFloat(document.getElementById('voicePitch').value);const chosen=document.getElementById('deviceVoice').value;const voice=speechSynthesis.getVoices().find(v=>v.name===chosen);if(voice){u.voice=voice;u.lang=voice.lang}u.onstart=()=>msg.textContent='Voice preview playing…';u.onend=()=>msg.textContent='Preview finished.';u.onerror=()=>msg.textContent='Voice preview could not play. Try another device voice.';speechSynthesis.speak(u)}
 function stopDialogue(){if(window.speechSynthesis)speechSynthesis.cancel();document.getElementById('voiceMsg').textContent='Preview stopped.'}
 function saveVoiceProfile(){const c=document.getElementById('voiceChar').value;let all={};try{all=JSON.parse(localStorage.getItem('kathaVoiceProfiles')||'{}')}catch(e){}all[c]={rate:document.getElementById('voiceRate').value,pitch:document.getElementById('voicePitch').value,voice:document.getElementById('deviceVoice').value};localStorage.setItem('kathaVoiceProfiles',JSON.stringify(all));document.getElementById('voiceMsg').textContent='Voice settings saved for '+c+' in this browser.'}
+
+let voiceSampleDbPromise;
+function openVoiceSampleDB(){
+  if(!('indexedDB' in window)) return Promise.reject(new Error('This browser does not support local voice-sample storage.'));
+  if(!voiceSampleDbPromise){
+    voiceSampleDbPromise=new Promise((resolve,reject)=>{
+      const req=indexedDB.open('KathaAIVoiceSamples',1);
+      req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('samples'))req.result.createObjectStore('samples');};
+      req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+    });
+  }
+  return voiceSampleDbPromise;
+}
+async function saveVoiceSample(){
+  const file=document.getElementById('voiceSampleFile').files[0];
+  const msg=document.getElementById('sampleMsg');
+  const character=document.getElementById('voiceChar').value;
+  if(!file){msg.textContent='Pehle audio sample choose karo.';return;}
+  if(!file.type.startsWith('audio/')){msg.textContent='Please choose an audio file.';return;}
+  if(!document.getElementById('voiceConsent').checked){msg.textContent='Save karne se pehle permission confirmation tick karo.';return;}
+  try{
+    const db=await openVoiceSampleDB();
+    await new Promise((resolve,reject)=>{const tx=db.transaction('samples','readwrite');tx.objectStore('samples').put({blob:file,name:file.name,type:file.type,updatedAt:Date.now()},character);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});
+    msg.textContent='Voice sample saved on this iPhone for '+character+'.';
+    await loadSavedVoiceSample();
+  }catch(e){msg.textContent='Sample save nahi hua: '+e.message;}
+}
+async function loadSavedVoiceSample(){
+  const character=document.getElementById('voiceChar').value, player=document.getElementById('uploadedVoicePlayer'), msg=document.getElementById('sampleMsg');
+  try{
+    const db=await openVoiceSampleDB();
+    const item=await new Promise((resolve,reject)=>{const tx=db.transaction('samples','readonly');const r=tx.objectStore('samples').get(character);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+    if(player.dataset.objectUrl){URL.revokeObjectURL(player.dataset.objectUrl);delete player.dataset.objectUrl;}
+    if(item){const url=URL.createObjectURL(item.blob);player.src=url;player.dataset.objectUrl=url;player.style.display='block';msg.textContent='Saved sample: '+item.name;}
+    else{player.removeAttribute('src');player.style.display='none';msg.textContent='No voice sample saved for '+character+' yet.';}
+  }catch(e){msg.textContent='Voice sample storage is unavailable in this browser.';}
+}
+function previewVoiceSample(){const file=document.getElementById('voiceSampleFile').files[0],player=document.getElementById('uploadedVoicePlayer'),msg=document.getElementById('sampleMsg');if(!file)return;if(player.dataset.objectUrl)URL.revokeObjectURL(player.dataset.objectUrl);const url=URL.createObjectURL(file);player.src=url;player.dataset.objectUrl=url;player.style.display='block';msg.textContent='Sample ready to preview. Save it to keep it on this iPhone.';}
+function playUploadedSample(){const player=document.getElementById('uploadedVoicePlayer'),msg=document.getElementById('sampleMsg');if(!player.src){msg.textContent='Pehle sample upload ya save karo.';return;}player.play().catch(()=>msg.textContent='Audio play nahi ho paya. Dobara try karo.');}
+async function deleteVoiceSample(){
+ const character=document.getElementById('voiceChar').value,msg=document.getElementById('sampleMsg');
+ try{const db=await openVoiceSampleDB();await new Promise((resolve,reject)=>{const tx=db.transaction('samples','readwrite');tx.objectStore('samples').delete(character);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});await loadSavedVoiceSample();msg.textContent='Saved sample deleted for '+character+'.';}
+ catch(e){msg.textContent='Sample delete nahi ho paya.';}
+}
+
 function makePrompt(){let parts=[document.getElementById('visualScene').value, 'Facial expressions and body language: '+document.getElementById('visualEmotion').value,'Camera and animation: '+document.getElementById('visualCamera').value].filter(x=>x.trim());document.getElementById('visualOutput').value=parts.join('\n\n')}
 function copyPrompt(){let t=document.getElementById('visualOutput');if(!t.value){makePrompt()}t.select();try{document.execCommand('copy');document.getElementById('copyMsg').textContent='Prompt copied.'}catch(e){document.getElementById('copyMsg').textContent='Select and copy the prompt manually.'}}
 
