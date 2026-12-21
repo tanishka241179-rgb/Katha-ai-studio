@@ -46,6 +46,7 @@ main{flex:1;min-width:0;padding:30px 34px 50px;max-width:1400px;margin:auto;widt
     <button data-page="voice"><span class="ico">♫</span>Voice Studio</button>
     <button data-page="scene"><span class="ico">🎬</span>Scene Creator</button>
     <button data-page="visuals"><span class="ico">▧</span>Visual Studio</button>
+    <button data-page="imageStudio"><span class="ico">🖼</span>Image Studio</button>
     <button data-page="projects"><span class="ico">▤</span>My Projects</button>
   </nav>
   <div class="side-note"><b>✧ Your creative space</b>Keep your characters, dialogues and episode ideas organised in one place.</div>
@@ -190,6 +191,36 @@ main{flex:1;min-width:0;padding:30px 34px 50px;max-width:1400px;margin:auto;widt
     <div class="notice">Image and video generation are not connected in this prototype. This page helps prepare prompts before using an AI generator.</div>
   </section>
 
+
+  <section class="page" id="imageStudio">
+    <div class="section-head"><h3>Image Studio</h3><small>Create consistent image prompts for your story</small></div>
+    <div class="form">
+      <div class="notice"><b>Prompt Studio:</b> Yeh tool detailed image prompts banata hai. Is page par actual image generate nahi hoti; copied prompt ko apne image-generation tool mein use kar sakti ho.</div>
+      <div class="field"><label>Character</label>
+        <select id="imgCharacter">
+          <option>Rajkumari Chandramukhi</option><option>Devindri (Badi Maa)</option><option>Devendra Singh (Bade Pitaji)</option><option>Dharamveer</option><option>Lekha (Choti Maa)</option><option>Multiple characters</option><option>Background only</option>
+        </select>
+      </div>
+      <div class="field"><label>Scene / location</label><textarea id="imgScene" placeholder="Example: Chandramukhi standing on the palace balcony at sunset..."></textarea></div>
+      <div class="field"><label>Outfit & appearance details</label><textarea id="imgAppearance" placeholder="Describe the exact outfit, jewellery, hairstyle and important character details..."></textarea></div>
+      <div class="field"><label>Facial expression & body language</label><textarea id="imgExpression" placeholder="Example: thoughtful eyes, slightly lowered brows, one hand resting on the balcony..."></textarea></div>
+      <div class="field"><label>Camera angle & composition</label>
+        <select id="imgCamera"><option>Medium shot, eye-level camera</option><option>Close-up portrait</option><option>Full-body wide shot</option><option>Low-angle royal hero shot</option><option>Wide cinematic establishing shot</option><option>Over-the-shoulder shot</option></select>
+      </div>
+      <div class="field"><label>Visual style</label>
+        <select id="imgStyle"><option>Semi-realistic 3D animated Indian royal storytelling style</option><option>2D animated Indian royal storytelling style</option><option>16-bit pixel art style</option><option>Paper-cut animation style</option><option>Cinematic realistic illustration</option></select>
+      </div>
+      <div class="field"><label>Lighting & mood</label><input id="imgLighting" placeholder="Example: soft warm sunset, calm and emotional atmosphere"></div>
+      <div class="field"><label>Extra details / things to avoid</label><textarea id="imgExtra" placeholder="Example: same face identity, natural proportions, not too bright, no extra fingers, no text..."></textarea></div>
+      <button class="primary" onclick="buildImagePrompt()">✦ Generate image prompt</button>
+      <div class="field"><label>Ready-to-use image prompt</label><textarea id="imgOutput" readonly placeholder="Your complete image prompt will appear here..."></textarea></div>
+      <button class="secondary" onclick="copyImagePrompt()">Copy prompt</button>
+      <button class="secondary" onclick="saveImagePrompt()" style="margin-left:6px">Save prompt</button>
+      <p class="hint" id="imgMessage" aria-live="polite"></p>
+    </div>
+    <div class="section-head"><h3>Saved image prompts</h3><small>Stored on this device/browser</small></div>
+    <div id="savedImagePrompts" class="empty">No image prompts saved yet.</div>
+  </section>
   <section class="page" id="projects">
     <div class="section-head"><h3>My saved projects</h3><small>Your browser drafts</small></div>
     <div id="projectList" class="empty">No episode drafts saved yet. Create your first episode to see it here.</div>
@@ -197,8 +228,8 @@ main{flex:1;min-width:0;padding:30px 34px 50px;max-width:1400px;margin:auto;widt
 </main>
 </div>
 <script>
-const titles={home:"Dashboard",episode:"Create Episode",characters:"My Characters",voice:"Voice Studio",scene:"Scene Creator",visuals:"Visual Studio",projects:"My Projects"};
-function showPage(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(id).classList.add('active');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));document.getElementById('pageTitle').textContent=titles[id];if(id==='projects')renderProjects();if(id==='characters')renderCharacters();if(id==='scene')renderSavedScenes();
+const titles={home:"Dashboard",episode:"Create Episode",characters:"My Characters",voice:"Voice Studio",scene:"Scene Creator",visuals:"Visual Studio",imageStudio:"Image Studio",projects:"My Projects"};
+function showPage(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(id).classList.add('active');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));document.getElementById('pageTitle').textContent=titles[id];if(id==='projects')renderProjects();if(id==='imageStudio')renderSavedImagePrompts();if(id==='characters')renderCharacters();if(id==='scene')renderSavedScenes();
 loadDeviceVoices();loadVoiceProfile();loadSavedVoiceSample();if(window.speechSynthesis)speechSynthesis.onvoiceschanged=loadDeviceVoices;window.scrollTo(0,0)}
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
 function getEpisodes(){try{return JSON.parse(localStorage.getItem('kathaEpisodes')||'[]')}catch(e){return []}}
@@ -435,6 +466,55 @@ function speakNextLine(){
  speechSynthesis.speak(u);
 }
 function stopMultiDialogue(){multiActive=false;multiQueue=[];if(window.speechSynthesis)speechSynthesis.cancel();document.getElementById('voiceMsg').textContent='Dialogue scene stopped.'}
+
+function buildImagePrompt(){
+  const val=id=>document.getElementById(id).value.trim();
+  const character=val('imgCharacter'), scene=val('imgScene');
+  if(!scene){document.getElementById('imgMessage').textContent='Pehle scene/location describe karo.';return}
+  const parts=[
+    'Create a polished story illustration for an Indian royal animated series.',
+    'Character: '+character+'.',
+    'Scene and location: '+scene+'.',
+    val('imgAppearance') ? 'Appearance and outfit: '+val('imgAppearance')+'.' : '',
+    val('imgExpression') ? 'Facial expression and body language: '+val('imgExpression')+'.' : '',
+    'Camera and composition: '+val('imgCamera')+'.',
+    'Visual style: '+val('imgStyle')+'.',
+    val('imgLighting') ? 'Lighting and mood: '+val('imgLighting')+'.' : '',
+    val('imgExtra') ? 'Additional requirements: '+val('imgExtra')+'.' : '',
+    'Maintain consistent character identity and proportions. Keep the composition clear and detailed.'
+  ].filter(Boolean);
+  document.getElementById('imgOutput').value=parts.join('\n\n');
+  document.getElementById('imgMessage').textContent='Image prompt ready. Copy it into your chosen image generator.';
+}
+async function copyImagePrompt(){
+  const box=document.getElementById('imgOutput'), msg=document.getElementById('imgMessage');
+  if(!box.value){msg.textContent='Pehle image prompt generate karo.';return}
+  try{await navigator.clipboard.writeText(box.value);msg.textContent='Prompt copied!'}
+  catch(e){box.focus();box.select();msg.textContent='Text selected. Long-press karke Copy choose karo.'}
+}
+function getSavedImagePrompts(){try{return JSON.parse(localStorage.getItem('kathaImagePrompts')||'[]')}catch(e){return []}}
+function saveImagePrompt(){
+  const prompt=document.getElementById('imgOutput').value.trim(), msg=document.getElementById('imgMessage');
+  if(!prompt){msg.textContent='Pehle image prompt generate karo.';return}
+  const items=getSavedImagePrompts();
+  items.unshift({prompt,character:document.getElementById('imgCharacter').value,date:new Date().toLocaleString()});
+  localStorage.setItem('kathaImagePrompts',JSON.stringify(items));
+  renderSavedImagePrompts();msg.textContent='Prompt saved on this device.';
+}
+function renderSavedImagePrompts(){
+  const box=document.getElementById('savedImagePrompts'), items=getSavedImagePrompts();
+  if(!items.length){box.className='empty';box.textContent='No image prompts saved yet.';return}
+  box.className='';box.innerHTML='';
+  items.forEach((item,index)=>{
+    const card=document.createElement('div');card.className='card';card.style.marginBottom='10px';
+    const title=document.createElement('b');title.textContent=item.character+' · '+item.date;
+    const preview=document.createElement('p');preview.style.color='var(--muted)';preview.style.fontSize='12px';preview.textContent=item.prompt.slice(0,220)+(item.prompt.length>220?'…':'');
+    const copy=document.createElement('button');copy.className='secondary';copy.textContent='Copy';copy.onclick=async()=>{try{await navigator.clipboard.writeText(item.prompt);document.getElementById('imgMessage').textContent='Saved prompt copied.'}catch(e){document.getElementById('imgOutput').value=item.prompt;document.getElementById('imgOutput').focus();document.getElementById('imgOutput').select();document.getElementById('imgMessage').textContent='Text selected. Long-press and Copy.'}};
+    const remove=document.createElement('button');remove.className='secondary';remove.textContent='Delete';remove.style.marginLeft='7px';remove.onclick=()=>{const all=getSavedImagePrompts();all.splice(index,1);localStorage.setItem('kathaImagePrompts',JSON.stringify(all));renderSavedImagePrompts()};
+    card.append(title,preview,copy,remove);box.appendChild(card);
+  });
+}
+
 </script>
 </body>
 </html>
