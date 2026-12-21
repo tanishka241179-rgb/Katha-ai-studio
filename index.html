@@ -47,6 +47,7 @@ main{flex:1;min-width:0;padding:30px 34px 50px;max-width:1400px;margin:auto;widt
     <button data-page="scene"><span class="ico">🎬</span>Scene Creator</button>
     <button data-page="visuals"><span class="ico">▧</span>Visual Studio</button>
     <button data-page="imageStudio"><span class="ico">🖼</span>Image Studio</button>
+    <button data-page="videoStudio"><span class="ico">🎞</span>AI Video Studio</button>
     <button data-page="projects"><span class="ico">▤</span>My Projects</button>
   </nav>
   <div class="side-note"><b>✧ Your creative space</b>Keep your characters, dialogues and episode ideas organised in one place.</div>
@@ -221,6 +222,30 @@ main{flex:1;min-width:0;padding:30px 34px 50px;max-width:1400px;margin:auto;widt
     <div class="section-head"><h3>Saved image prompts</h3><small>Stored on this device/browser</small></div>
     <div id="savedImagePrompts" class="empty">No image prompts saved yet.</div>
   </section>
+  <section class="page" id="videoStudio">
+    <div class="section-head"><h3>AI Video Studio</h3><small>Plan cinematic clips for Chandramukhi</small></div>
+    <div class="form">
+      <div class="notice"><b>Video generation connection:</b> Yeh Version 11 video workflow aur prompt builder deta hai. Actual AI video rendering abhi connected nahi hai. Uske liye secure backend aur video-generation provider/API ki zaroorat hogi; API key ko is public HTML file mein mat daalna.</div>
+      <div class="field"><label>Generation mode</label><select id="vidMode"><option value="image">Image to Video</option><option value="text">Text to Video</option></select></div>
+      <div class="field" id="vidImageField"><label>Reference image (optional upload for planning)</label><input id="vidImage" type="file" accept="image/*"><p class="hint">Image is selected in this browser only; it is not uploaded to an AI service.</p></div>
+      <div class="field"><label>Character(s)</label><select id="vidCharacter"><option>Rajkumari Chandramukhi</option><option>Devindri (Badi Maa)</option><option>Devendra Singh (Bade Pitaji)</option><option>Dharamveer</option><option>Lekha (Choti Maa)</option><option>Multiple characters</option><option>Background only</option></select></div>
+      <div class="field"><label>Scene description</label><textarea id="vidScene" placeholder="Describe what happens in this 8-second scene..."></textarea></div>
+      <div class="field"><label>Facial expressions & body language</label><textarea id="vidActing" placeholder="Describe each character's expressions, gestures and how they change during the clip..."></textarea></div>
+      <div class="field"><label>Camera movement</label><select id="vidCamera"><option>Slow cinematic push-in</option><option>Slow pan left to right</option><option>Tracking shot following the character</option><option>Static camera, character movement only</option><option>Wide establishing shot then gentle push-in</option><option>Close-up reaction shot</option></select></div>
+      <div class="field"><label>Visual style</label><select id="vidStyle"><option>Semi-realistic 3D animated Indian royal storytelling style</option><option>2D animated Indian royal storytelling style</option><option>16-bit pixel art style</option><option>Paper-cut animation style</option></select></div>
+      <div class="field"><label>Clip duration</label><select id="vidDuration"><option>5 seconds</option><option selected>8 seconds</option><option>10 seconds</option></select></div>
+      <div class="field"><label>Aspect ratio</label><select id="vidRatio"><option>9:16 vertical (Instagram Reels)</option><option>16:9 landscape</option><option>1:1 square</option></select></div>
+      <div class="field"><label>Lighting, mood & sound notes</label><textarea id="vidMood" placeholder="Example: warm palace torchlight, tense royal atmosphere, soft instrumental background..."></textarea></div>
+      <div class="field"><label>Things to avoid</label><input id="vidAvoid" placeholder="Example: face changes, extra fingers, flicker, subtitles, watermark"></div>
+      <button class="primary" onclick="buildVideoPrompt()">✦ Build video prompt</button>
+      <div class="field"><label>Ready-to-use video prompt</label><textarea id="vidOutput" readonly placeholder="Your video prompt will appear here..."></textarea></div>
+      <button class="secondary" onclick="copyVideoPrompt()">Copy prompt</button>
+      <button class="secondary" onclick="saveVideoPrompt()" style="margin-left:6px">Save prompt</button>
+      <p class="hint" id="vidMessage" aria-live="polite"></p>
+    </div>
+    <div class="section-head"><h3>Saved video prompts</h3><small>Stored in this browser</small></div>
+    <div id="savedVideoPrompts" class="empty">No video prompts saved yet.</div>
+  </section>
   <section class="page" id="projects">
     <div class="section-head"><h3>My saved projects</h3><small>Your browser drafts</small></div>
     <div id="projectList" class="empty">No episode drafts saved yet. Create your first episode to see it here.</div>
@@ -228,10 +253,25 @@ main{flex:1;min-width:0;padding:30px 34px 50px;max-width:1400px;margin:auto;widt
 </main>
 </div>
 <script>
-const titles={home:"Dashboard",episode:"Create Episode",characters:"My Characters",voice:"Voice Studio",scene:"Scene Creator",visuals:"Visual Studio",imageStudio:"Image Studio",projects:"My Projects"};
-function showPage(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(id).classList.add('active');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));document.getElementById('pageTitle').textContent=titles[id];if(id==='projects')renderProjects();if(id==='imageStudio')renderSavedImagePrompts();if(id==='characters')renderCharacters();if(id==='scene')renderSavedScenes();
+const titles={home:"Dashboard",episode:"Create Episode",characters:"My Characters",voice:"Voice Studio",scene:"Scene Creator",visuals:"Visual Studio",imageStudio:"Image Studio",videoStudio:"AI Video Studio",projects:"My Projects"};
+function showPage(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(id).classList.add('active');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));document.getElementById('pageTitle').textContent=titles[id];if(id==='projects')renderProjects();if(id==='imageStudio')renderSavedImagePrompts();if(id==='videoStudio')renderSavedVideoPrompts();if(id==='characters')renderCharacters();if(id==='scene')renderSavedScenes();
 loadDeviceVoices();loadVoiceProfile();loadSavedVoiceSample();if(window.speechSynthesis)speechSynthesis.onvoiceschanged=loadDeviceVoices;window.scrollTo(0,0)}
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
+
+function buildVideoPrompt(){
+ const val=id=>document.getElementById(id).value.trim();
+ const mode=val('vidMode')==='image'?'Image-to-video':'Text-to-video';
+ const parts=[mode+' cinematic animation prompt.', 'Character(s): '+val('vidCharacter')+'.', 'Scene: '+val('vidScene')+'.', 'Facial expressions and body language: '+val('vidActing')+'.', 'Camera: '+val('vidCamera')+'.', 'Visual style: '+val('vidStyle')+'.', 'Duration: '+val('vidDuration')+'.', 'Aspect ratio: '+val('vidRatio')+'.', 'Lighting, mood and sound notes: '+val('vidMood')+'.', 'Avoid: '+val('vidAvoid')+'.', 'Maintain consistent character identity, natural movement, smooth animation, coherent background and cinematic composition.'];
+ document.getElementById('vidOutput').value=parts.join('\n');document.getElementById('vidMessage').textContent='Video prompt ready. Actual video rendering needs a connected AI video provider.';
+}
+async function copyVideoPrompt(){const t=document.getElementById('vidOutput').value;if(!t){document.getElementById('vidMessage').textContent='Pehle video prompt banao.';return}try{await navigator.clipboard.writeText(t);document.getElementById('vidMessage').textContent='Prompt copied.'}catch(e){document.getElementById('vidOutput').select();document.getElementById('vidMessage').textContent='Prompt select ho gaya hai; Copy use karo.'}}
+function getSavedVideoPrompts(){try{return JSON.parse(localStorage.getItem('kathaVideoPrompts')||'[]')}catch(e){return []}}
+function saveVideoPrompt(){const prompt=document.getElementById('vidOutput').value;if(!prompt){document.getElementById('vidMessage').textContent='Pehle video prompt banao.';return}const all=getSavedVideoPrompts();all.unshift({prompt,date:new Date().toLocaleString()});localStorage.setItem('kathaVideoPrompts',JSON.stringify(all));document.getElementById('vidMessage').textContent='Video prompt saved in this browser.';renderSavedVideoPrompts()}
+function renderSavedVideoPrompts(){const box=document.getElementById('savedVideoPrompts');if(!box)return;const all=getSavedVideoPrompts();if(!all.length){box.className='empty';box.textContent='No video prompts saved yet.';return}box.className='';box.innerHTML=all.map((x,i)=>`<div class="card" style="margin-bottom:10px"><p style="font-size:12px;white-space:pre-wrap;line-height:1.5">${escapeHtml(x.prompt)}</p><p class="hint">${escapeHtml(x.date)}</p><button class="secondary" onclick="copySavedVideoPrompt(${i})">Copy</button> <button class="secondary" onclick="deleteSavedVideoPrompt(${i})">Delete</button></div>`).join('')}
+async function copySavedVideoPrompt(i){const x=getSavedVideoPrompts()[i];if(!x)return;try{await navigator.clipboard.writeText(x.prompt);alert('Prompt copied.')}catch(e){alert('Clipboard unavailable. Open the prompt and copy it manually.')}}
+function deleteSavedVideoPrompt(i){const all=getSavedVideoPrompts();all.splice(i,1);localStorage.setItem('kathaVideoPrompts',JSON.stringify(all));renderSavedVideoPrompts()}
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='vidMode'){document.getElementById('vidImageField').style.display=e.target.value==='image'?'block':'none'}});
+
 function getEpisodes(){try{return JSON.parse(localStorage.getItem('kathaEpisodes')||'[]')}catch(e){return []}}
 function saveEpisode(){let title=document.getElementById('epTitle').value.trim(),idea=document.getElementById('epIdea').value.trim(),dialogue=document.getElementById('epDialogue').value.trim(),style=document.getElementById('epStyle').value;if(!title){alert('Please add an episode title first.');return}let all=getEpisodes();all.unshift({title,idea,dialogue,style,date:new Date().toLocaleDateString()});localStorage.setItem('kathaEpisodes',JSON.stringify(all));document.getElementById('saveMsg').style.display='block';document.getElementById('episodeCount').textContent=all.length;document.getElementById('epTitle').value='';document.getElementById('epIdea').value='';document.getElementById('epDialogue').value=''}
 function renderProjects(){let all=getEpisodes();document.getElementById('episodeCount').textContent=all.length;let box=document.getElementById('projectList');if(!all.length){box.className='empty';box.textContent='No episode drafts saved yet. Create your first episode to see it here.';return}box.className='';box.innerHTML=all.map((e,i)=>`<div class="card" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:12px"><b>${escapeHtml(e.title)}</b><span class="tag">${escapeHtml(e.style)}</span></div><p style="color:#aaa0bd;font-size:12px">${escapeHtml(e.date)} · ${escapeHtml(e.idea||'No scene description')}</p>${e.dialogue?`<p style="font-size:12px;white-space:pre-wrap">${escapeHtml(e.dialogue)}</p>`:''}<button class="secondary" onclick="deleteEpisode(${i})">Delete draft</button></div>`).join('')}
