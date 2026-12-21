@@ -200,7 +200,7 @@ main{flex:1;min-width:0;padding:30px 34px 50px;max-width:1400px;margin:auto;widt
 const titles={home:"Dashboard",episode:"Create Episode",characters:"My Characters",voice:"Voice Studio",scene:"Scene Creator",visuals:"Visual Studio",projects:"My Projects"};
 function showPage(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(id).classList.add('active');document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));document.getElementById('pageTitle').textContent=titles[id];if(id==='projects')renderProjects();if(id==='characters')renderCharacters();if(id==='scene')renderSavedScenes();
 loadDeviceVoices();loadVoiceProfile();loadSavedVoiceSample();if(window.speechSynthesis)speechSynthesis.onvoiceschanged=loadDeviceVoices;window.scrollTo(0,0)}
-document.querySelectorAll('.nav button').forEach(b=>{b.addEventListener('click',()=>showPage(b.dataset.page));b.addEventListener('touchend',()=>showPage(b.dataset.page),{passive:true});});
+document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
 function getEpisodes(){try{return JSON.parse(localStorage.getItem('kathaEpisodes')||'[]')}catch(e){return []}}
 function saveEpisode(){let title=document.getElementById('epTitle').value.trim(),idea=document.getElementById('epIdea').value.trim(),dialogue=document.getElementById('epDialogue').value.trim(),style=document.getElementById('epStyle').value;if(!title){alert('Please add an episode title first.');return}let all=getEpisodes();all.unshift({title,idea,dialogue,style,date:new Date().toLocaleDateString()});localStorage.setItem('kathaEpisodes',JSON.stringify(all));document.getElementById('saveMsg').style.display='block';document.getElementById('episodeCount').textContent=all.length;document.getElementById('epTitle').value='';document.getElementById('epIdea').value='';document.getElementById('epDialogue').value=''}
 function renderProjects(){let all=getEpisodes();document.getElementById('episodeCount').textContent=all.length;let box=document.getElementById('projectList');if(!all.length){box.className='empty';box.textContent='No episode drafts saved yet. Create your first episode to see it here.';return}box.className='';box.innerHTML=all.map((e,i)=>`<div class="card" style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:12px"><b>${escapeHtml(e.title)}</b><span class="tag">${escapeHtml(e.style)}</span></div><p style="color:#aaa0bd;font-size:12px">${escapeHtml(e.date)} · ${escapeHtml(e.idea||'No scene description')}</p>${e.dialogue?`<p style="font-size:12px;white-space:pre-wrap">${escapeHtml(e.dialogue)}</p>`:''}<button class="secondary" onclick="deleteEpisode(${i})">Delete draft</button></div>`).join('')}
@@ -261,7 +261,7 @@ function copyPrompt(){let t=document.getElementById('visualOutput');if(!t.value)
 
 const characterData = [
  {id:'chandramukhi',name:'Rajkumari Chandramukhi',role:'Main character',desc:'Brave, dignified, sharp-minded and protective. Current chosen reference look: blue royal outfit.',emoji:'👸🏻'},
- {id:'devindri',name:'Devindri (Badi Maa)',role:'Mother figure',desc:'Composed and caring, with a firm royal presence. Navy-blue sari with gold borders.',emoji:'👑'},
+ {id:'devindri',name:'Devindri (Badi Maa)',role:'Mother figure',desc:'Composed and caring, with a firm royal presence. Dark lavender royal saree with gold borders and gold jewellery.',emoji:'👑'},
  {id:'devendra',name:'Devendra Singh',role:'Bade Pitaji',desc:'Pataliputra Maharaj. Dignified, stern and protective.',emoji:'🤴'},
  {id:'dharamveer',name:'Dharamveer',role:'Rajasthan Maharaj',desc:"Chandramukhi's biological father.",emoji:'🛡️'},
  {id:'lekha',name:'Lekha (Choti Maa)',role:'Supporting character',desc:"Maharaj's second wife; Chandramukhi calls her Choti Maa.",emoji:'🌺'}
@@ -413,9 +413,9 @@ function playMultiDialogue(){
  const msg=document.getElementById('voiceMsg');
  if(!raw){msg.textContent='Pehle character-wise dialogues likho.';return}
  if(!('speechSynthesis' in window)){msg.textContent='Is browser mein speech preview supported nahi hai.';return}
- multiQueue=raw.split(/\\n+/).map(line=>{
-   const m=line.match(/^\\s*(Chandramukhi|Devindri|Devendra\\s+Singh|Dharamveer|Lekha)\\s*:\\s*(.+)$/i);
-   return m?{name:m[1].replace(/\\s+/g,' ').toLowerCase()==='devendra singh'?'Devendra Singh':m[1][0].toUpperCase()+m[1].slice(1).toLowerCase(),text:m[2].trim()}:null;
+ multiQueue=raw.split(/\n+/).map(line=>{
+   const m=line.match(/^\s*(Chandramukhi|Devindri|Devendra\s+Singh|Dharamveer|Lekha)\s*:\s*(.+)$/i);
+   return m?{name:m[1].replace(/\s+/g,' ').toLowerCase()==='devendra singh'?'Devendra Singh':m[1][0].toUpperCase()+m[1].slice(1).toLowerCase(),text:m[2].trim()}:null;
  }).filter(Boolean);
  if(!multiQueue.length){msg.textContent='Har dialogue ke aage character ka naam aur colon lagao. Example: Chandramukhi: Namaste.';return}
  speechSynthesis.cancel();multiIndex=0;multiActive=true;speakNextLine();
@@ -435,6 +435,6 @@ function speakNextLine(){
  speechSynthesis.speak(u);
 }
 function stopMultiDialogue(){multiActive=false;multiQueue=[];if(window.speechSynthesis)speechSynthesis.cancel();document.getElementById('voiceMsg').textContent='Dialogue scene stopped.'}
-\n</script>
+</script>
 </body>
 </html>
